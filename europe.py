@@ -10,7 +10,26 @@ st.set_page_config(page_title="Historical Europe Map", page_icon="🗺️", layo
 st.title("Europe Map", text_alignment="center")
 st.sidebar.header("Select a century", text_alignment="center")
 
-century = st.sidebar.slider("Year", 1200, 1700, 1500, step=100)
+DATA_DIR = Path(__file__).parent
+available_years = sorted(
+    int(path.stem.removeprefix("world_"))
+    for path in DATA_DIR.glob("world_*.geojson")
+    if path.stem.removeprefix("world_").isdigit()
+)
+if not available_years:
+    st.error("No map data found. Add a world_<year>.geojson file beside europe.py.")
+    st.stop()
+
+default_year = 1500 if 1500 in available_years else available_years[-1]
+if len(available_years) > 1:
+    century = st.sidebar.select_slider(
+        "Year",
+        options=available_years,
+        value=default_year,
+    )
+else:
+    century = available_years[0]
+    st.sidebar.write(f"Year: {century}")
 
 st.sidebar.markdown("---")
 st.sidebar.header("Map Layers", text_alignment="center")
@@ -32,6 +51,8 @@ elif century == 1600:
     st.sidebar.write("Thirty Years' War (1618-1648), English Civil War (1642-1651), Scientific Revolution advances")
 elif century == 1700:
     st.sidebar.write("Enlightenment ideas spread, Industrial Revolution begins (late 1700s), American Revolution (1775-1783)")
+else:
+    st.sidebar.write("No historical events are configured for this year.")
 
 
 EUROPE_OUTLINE = Polygon([
@@ -48,8 +69,9 @@ EUROPE_OUTLINE = Polygon([
 WORLD_FRAME = box(-180, -85, 180, 85)
 SEA_COLOR = [214, 228, 240]
 
+@st.cache_data
 def load_europe(year: int) -> dict:
-    world = gpd.read_file(Path(__file__).parent / f"world_{year}.geojson")
+    world = gpd.read_file(DATA_DIR / f"world_{year}.geojson")
     if world.crs is not None:
         world = world.to_crs("EPSG:4326")
     europe = gpd.clip(world, EUROPE_OUTLINE)
